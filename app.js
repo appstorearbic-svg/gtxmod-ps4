@@ -838,12 +838,7 @@ render = function() {
     return true;
   });
 
-  shown.sort((a,b) => {
-    const pa=a.pinned?1:0,pb=b.pinned?1:0;
-    if(pa!==pb)return pb-pa;
-    const diff = (Number(gtxLikes[b.id]) || 0) - (Number(gtxLikes[a.id]) || 0);
-    return gtxSort === "high" ? diff : -diff;
-  });
+  shown.sort((a,b)=>((b.pinned?1:0)-(a.pinned?1:0))||(new Date(b.created||b.created_at||0)-new Date(a.created||a.created_at||0))||String(b.id||"").localeCompare(String(a.id||"")));
 
   count.textContent = shown.length + " مود";
   empty.classList.toggle("hidden",shown.length > 0);

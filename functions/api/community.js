@@ -78,10 +78,10 @@ export async function onRequestGet({request,env}){
   if(new URL(request.url).searchParams.get("mine")==="1"){
    const u=await getSession(request,env);
    if(!u)return bad("سجل دخول أولاً.",401);
-   const rs=await env.DB.prepare("SELECT m.*, u.avatar_url AS oav, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub WHERE m.owner_sub=? ORDER BY m.pinned DESC, m.created_at DESC").bind(u.sub).all();
+   const rs=await env.DB.prepare("SELECT m.*, u.avatar_url AS oav, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub WHERE m.owner_sub=?  ORDER BY m.pinned DESC, m.created_at DESC").bind(u.sub).all();
    return Response.json({success:true,mods:(rs.results||[]).map(rowToMod)},{headers:H});
   }
-  const rs=await env.DB.prepare("SELECT m.*, u.avatar_url AS oav, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub ORDER BY m.pinned DESC, m.created_at DESC LIMIT 200").all();
+  const rs=await env.DB.prepare("SELECT m.*, u.avatar_url AS oav, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub  ORDER BY m.pinned DESC, m.created_at DESC LIMIT 200").all();
   return Response.json({success:true,mods:(rs.results||[]).map(rowToMod)},{headers:H});
  }catch(e){return bad("صار خطأ بالخادم.",500);}
 }
@@ -128,7 +128,7 @@ export async function onRequestPost({request,env}){
   const imageUrl=storageUrl(storage,ipath);
   const size="رابط خارجي";
   await env.DB.prepare("INSERT INTO user_mods (id,owner_sub,owner_name,name,category,description,image,thumb,download,size,spawn_names) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(id,u.sub,u.name||"",name,category,description,imageUrl,thumb||"",downloadUrl,size,JSON.stringify(spawn)).run();
-  const r=await env.DB.prepare("SELECT * FROM user_mods WHERE id=?").bind(id).first();
+  const r=await env.DB.prepare("SELECT * FROM user_mods WHERE id=? ORDER BY pinned DESC, created_at DESC").bind(id).first();
   return Response.json({success:true,mod:rowToMod(r),message:"تم النشر! التحميل يصير متاح خلال دقيقة تقريباً."},{headers:H});
  }catch(e){return bad(e.message||"صار خطأ بالخادم.",500);}
 }

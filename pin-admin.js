@@ -44,7 +44,7 @@ async function list(){
  await loadComm();let all=[];
  try{const j=await (await fetch("./mods.json?t="+Date.now())).json();if(Array.isArray(j))all=all.concat(j)}catch(e){}
  try{const d=await (await fetch("/api/community")).json();if(d.success)all=all.concat(d.mods)}catch(e){}
- all.sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0));
+ all.sort((a,b)=>((b.pinned?1:0)-(a.pinned?1:0))||(new Date(b.created||b.created_at||0)-new Date(a.created||a.created_at||0)));
  sec.innerHTML='<h3 style="margin:0 0 8px">📌 تثبيت المنشورات</h3><div style="color:#8bbce8;font-size:12px;margin-bottom:12px">المثبّت يظهر أول القائمة لكل الزوار.</div>'+
  (all.length?all.map(m=>'<div class="pin-row"><img src="'+E(m.image||"logo.jpg")+'"><div class="pin-i"><b>'+E(m.name)+'</b><span>#'+E(m.category)+'</span></div><button class="pin-t'+(m.pinned?" on":"")+'" data-id="'+E(m.id)+'">'+(m.pinned?"📌 مثبّت":"📍 تثبيت")+'</button></div>').join(""):'<div style="color:#8bbce8">ماكو منشورات</div>');
  sec.querySelectorAll(".pin-t").forEach(b=>b.onclick=async()=>{
