@@ -70,7 +70,9 @@ function storageUrl(storage,path){
   :path;
 }
 function parseSpawn(v){try{const a=JSON.parse(v||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
-function rowToMod(r){return{pinned:!!r.pinned,created:r.created_at||"",spawn:parseSpawn(r.spawn_names),id:r.id,name:r.name,category:r.category,description:r.description||"",image:r.thumb||r.image||"",cover:r.image||"",download:r.download||"",size:r.size||"",owner:r.odm||r.owner_name||"",ownerAvatar:r.oav||"",ownerUsername:r.oun||"",date:(r.created_at||"").slice(0,10),fileType:"ZIP"};}
+const IMG_BASE="https://gtxmod-ps4.pages.dev/api/img";
+function imgUrl(r,v){const s=v==="c"?String(r.image||""):String(r.thumb||r.image||"");if(!s)return "";if(!/^data:/i.test(s))return s;return IMG_BASE+"?id="+encodeURIComponent(r.id)+"&v="+v;}
+function rowToMod(r){return{pinned:!!r.pinned,created:r.created_at||"",spawn:parseSpawn(r.spawn_names),id:r.id,name:r.name,category:r.category,description:r.description||"",image:imgUrl(r,"t"),cover:imgUrl(r,"c"),download:r.download||"",size:r.size||"",owner:r.odm||r.owner_name||"",ownerAvatar:r.oav||"",ownerUsername:r.oun||"",date:(r.created_at||"").slice(0,10),fileType:"ZIP"};}
 export async function onRequestGet({request,env}){
  try{
   if(!env.DB)return bad("قاعدة البيانات غير مربوطة.",503);
