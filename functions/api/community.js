@@ -71,21 +71,21 @@ function storageUrl(storage,path){
 }
 function parseSpawn(v){try{const a=JSON.parse(v||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
 const IMG_BASE="https://gtxmod-ps4.pages.dev/api/img";
-function imgUrl(r,v){const s=v==="c"?String(r.image||""):String(r.thumb||r.image||"");if(!s)return "";if(!/^data:/i.test(s))return s;return IMG_BASE+"?id="+encodeURIComponent(r.id)+"&v="+v;}
+function imgUrl(r,v){const ht=r.has_thumb!==undefined?!!r.has_thumb:!!r.thumb,hi=r.has_image!==undefined?!!r.has_image:!!r.image;if(!(ht||hi))return "";const s=v==="c"?r.image:(r.thumb||r.image);if(typeof s==="string"&&s&&!/^data:/i.test(s))return s;return IMG_BASE+"?id="+encodeURIComponent(r.id)+"&v="+v;}
 function rowToMod(r){return{pinned:!!r.pinned,created:r.created_at||"",spawn:parseSpawn(r.spawn_names),id:r.id,name:r.name,category:r.category,description:r.description||"",image:imgUrl(r,"t"),cover:imgUrl(r,"c"),download:r.download||"",size:r.size||"",owner:r.odm||r.owner_name||"",ownerAvatar:r.oav||"",ownerUsername:r.oun||"",date:(r.created_at||"").slice(0,10),fileType:"ZIP"};}
 export async function onRequestGet({request,env}){
  try{
   if(!env.DB)return bad("قاعدة البيانات غير مربوطة.",503);
-  await ensureTable(env);
+  if(!globalThis.__ens){await ensureTable(env);globalThis.__ens=1;}
   if(new URL(request.url).searchParams.get("mine")==="1"){
    const u=await getSession(request,env);
    if(!u)return bad("سجل دخول أولاً.",401);
-   const rs=await env.DB.prepare("SELECT m.*, u.avatar_url AS oav, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub WHERE m.owner_sub=?  ORDER BY m.pinned DESC, m.created_at DESC").bind(u.sub).all();
+   const rs=await env.DB.prepare("SELECT m.id,m.name,m.category,m.description,m.download,m.size,m.created_at,m.pinned,m.spawn_names,m.owner_sub,(length(m.thumb)>0) AS has_thumb,(length(m.image)>0) AS has_image, u.avatar_url AS oav, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub WHERE m.owner_sub=?  ORDER BY m.pinned DESC, m.created_at DESC").bind(u.sub).all();
    return Response.json({success:true,mods:(rs.results||[]).map(rowToMod)},{headers:H});
   }
-  const rs=await env.DB.prepare("SELECT m.*, u.avatar_url AS oav, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub  ORDER BY m.pinned DESC, m.created_at DESC LIMIT 200").all();
+  const rs=await env.DB.prepare("SELECT m.id,m.name,m.category,m.description,m.download,m.size,m.created_at,m.pinned,m.spawn_names,m.owner_sub,(length(m.thumb)>0) AS has_thumb,(length(m.image)>0) AS has_image, u.avatar_url AS oav, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub  ORDER BY m.pinned DESC, m.created_at DESC LIMIT 200").all();
   return Response.json({success:true,mods:(rs.results||[]).map(rowToMod)},{headers:H});
- }catch(e){return bad("صار خطأ بالخادم.",500);}
+ }catch(e){try{const rs=await env.DB.prepare("SELECT m.*, u.avatar_url AS oav, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub ORDER BY m.pinned DESC, m.created_at DESC LIMIT 200").all();return Response.json({success:true,mods:(rs.results||[]).map(rowToMod)},{headers:H});}catch(e2){return bad("صار خطأ بالخادم.",500);}}
 }
 export async function onRequestPost({request,env}){
  try{
