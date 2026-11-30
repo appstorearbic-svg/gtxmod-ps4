@@ -26,12 +26,19 @@ export async function onRequestGet({env,request}){
   if(!env.DB)return J({success:false,message:"قاعدة البيانات غير مربوطة."},503);
   if(!globalThis.__mcInit){await ensure(env);await normalize(env);globalThis.__mcInit=1;}
   let list=null;
-  try{const a=await env.ASSETS.fetch(new Request(new URL("/mods.json",request.url)));if(a.ok)list=await a.json();}catch(e){}
+  if(globalThis.__ml&&Date.now()-globalThis.__mlT<600000)list=globalThis.__ml;
+  if(!Array.isArray(list)){try{const a=await env.ASSETS.fetch(new Request(new URL("/mods.json",request.url)));if(a.ok)list=await a.json();}catch(e){}}
   if(!Array.isArray(list)){
-   const r=await fetch("https://raw.githubusercontent.com/appstorearbic-svg/gtxmod-ps4/main/mods.json",{cf:{cacheTtl:300,cacheEverything:true}});
-   if(!r.ok)throw new Error("تعذر قراءة قائمة المنشورات.");
-   list=await r.json();if(!Array.isArray(list))throw new Error("القائمة غير صالحة.");
+   const ck=new Request("https://cache.gtxmod.local/mods.json");
+   try{const cr=await caches.default.match(ck);if(cr)list=await cr.json();}catch(e){}
+   if(!Array.isArray(list)){
+    const r=await fetch("https://raw.githubusercontent.com/appstorearbic-svg/gtxmod-ps4/main/mods.json",{cf:{cacheTtl:600,cacheEverything:true}});
+    if(!r.ok)throw new Error("تعذر قراءة قائمة المنشورات.");
+    list=await r.json();if(!Array.isArray(list))throw new Error("القائمة غير صالحة.");
+    try{await caches.default.put(ck,new Response(JSON.stringify(list),{headers:{"content-type":"application/json","cache-control":"public, max-age=600"}}));}catch(e){}
+   }
   }
+  globalThis.__ml=list;globalThis.__mlT=Date.now();
   let cm=[];try{cm=(await env.DB.prepare("SELECT id FROM user_mods").all()).results||[];}catch(e){}
   const rs=await env.DB.prepare("SELECT code,post_key FROM mod_codes").all();
   const have=new Map();for(const r of rs.results||[])have.set(r.post_key,String(r.code||""));
