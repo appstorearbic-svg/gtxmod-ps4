@@ -21,19 +21,27 @@ async function normalize(env){
   await getCode(env,r.post_key,r.source,r.post_id);
  }
 }
-export async function onRequestGet({env}){
+export async function onRequestGet({env,request}){
  try{
   if(!env.DB)return J({success:false,message:"قاعدة البيانات غير مربوطة."},503);
-  await ensure(env);await normalize(env);
-  const r=await fetch("https://raw.githubusercontent.com/appstorearbic-svg/gtxmod-ps4/main/mods.json",{cache:"no-store"});
-  if(!r.ok)throw new Error("تعذر قراءة قائمة المنشورات.");
-  const list=await r.json();if(!Array.isArray(list))throw new Error("القائمة غير صالحة.");
+  if(!globalThis.__mcInit){await ensure(env);await normalize(env);globalThis.__mcInit=1;}
+  let list=null;
+  try{const a=await env.ASSETS.fetch(new Request(new URL("/mods.json",request.url)));if(a.ok)list=await a.json();}catch(e){}
+  if(!Array.isArray(list)){
+   const r=await fetch("https://raw.githubusercontent.com/appstorearbic-svg/gtxmod-ps4/main/mods.json",{cf:{cacheTtl:300,cacheEverything:true}});
+   if(!r.ok)throw new Error("تعذر قراءة قائمة المنشورات.");
+   list=await r.json();if(!Array.isArray(list))throw new Error("القائمة غير صالحة.");
+  }
   let cm=[];try{cm=(await env.DB.prepare("SELECT id FROM user_mods").all()).results||[];}catch(e){}
-  const active=new Set(),codes={static:{},community:{}};
-  for(const m of list){if(!m||m.id==null)continue;const id=String(m.id),k="static:"+id;active.add(k);codes.static[id]=await getCode(env,k,"static",id);}
-  for(const m of cm){if(!m||m.id==null)continue;const id=String(m.id),k="community:"+id;active.add(k);codes.community[id]=await getCode(env,k,"community",id);}
-  const saved=await env.DB.prepare("SELECT post_key FROM mod_codes").all();
-  for(const row of saved.results||[])if(!active.has(row.post_key))await env.DB.prepare("DELETE FROM mod_codes WHERE post_key=?").bind(row.post_key).run();
+  const rs=await env.DB.prepare("SELECT code,post_key FROM mod_codes").all();
+  const have=new Map();for(const r of rs.results||[])have.set(r.post_key,String(r.code||""));
+  const active=new Set(),codes={static:{},community:{}},missing=[],bad=[];
+  const add=(id,src)=>{const k=src+":"+id;active.add(k);const c=have.get(k)||"";if(OK.test(c))codes[src][id]=c;else{if(c)bad.push(k);missing.push([k,src,id]);}};
+  for(const m of list){if(!m||m.id==null)continue;add(String(m.id),"static");}
+  for(const m of cm){if(!m||m.id==null)continue;add(String(m.id),"community");}
+  const del=[...bad];for(const k of have.keys())if(!active.has(k))del.push(k);
+  for(let i=0;i<del.length;i+=50){const c=del.slice(i,i+50);await env.DB.prepare("DELETE FROM mod_codes WHERE post_key IN ("+c.map(()=>"?").join(",")+")").bind(...c).run();}
+  for(const [k,s,id] of missing)codes[s][id]=await getCode(env,k,s,id);
   return J({success:true,codes});
  }catch(e){return J({success:false,message:e.message||"خطأ بالأكواد."},500);}
 }
