@@ -701,6 +701,11 @@ function readStore(key) {
 }
 let gtxLikes = readStore(GTX_LIKES_KEY);
 let gtxFavorites = readStore(GTX_FAV_KEY);
+let gtxSrvCounts={},gtxSrvLiked={},gtxSrvLogged=false;
+function fmtCount(n){n=Number(n)||0;if(n<1000)return String(n);const f=v=>(Math.round(v*10)/10).toString().replace(/\.0$/,"");if(n<1e6)return f(n/1000)+"الف";return f(n/1e6)+"مليون";}
+async function loadLikes(){try{const d=await (await fetch("/api/like",{cache:"no-store"})).json();if(d&&d.success){gtxSrvCounts=d.counts||{};gtxSrvLiked=d.liked||{};gtxSrvLogged=!!d.loggedIn;if(typeof render==="function")render();}}catch(e){}}
+setTimeout(loadLikes,0);
+
 let gtxFavoritesOnly = false;
 let gtxSort = "high";
 let gtxType = "";
@@ -845,8 +850,8 @@ render = function() {
   allBack.style.display = gtxFavoritesOnly ? "inline-block" : "none";
 
   grid.innerHTML = shown.map(m => {try{
-    const liked = !!gtxLikes["liked_" + m.id];
-    const likes = Number(gtxLikes[m.id]) || 0;
+    const liked = gtxSrvLogged ? !!gtxSrvLiked[m.id] : !!gtxLikes["liked_" + m.id];
+    const likes = gtxSrvCounts[m.id]!==undefined ? Number(gtxSrvCounts[m.id]) : (Number(gtxLikes[m.id]) || 0);
     return `
     <article class="mod-card" data-id="${esc(m.id)}">${(()=>{try{return window.gtxOwnerBar?window.gtxOwnerBar(m):""}catch(e){return ""}})()}
       <div class="mod-image gtx-media" data-media="0" data-images="${esc(JSON.stringify(m.images&&m.images.length?m.images:[m.image]))}"
@@ -879,7 +884,7 @@ render = function() {
 
         <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:12px">
           <button class="gtx-like" data-id="${esc(m.id)}" style="padding:9px 13px;border:0;border-radius:8px;background:${liked ? "#a51d48" : "#243c59"};color:white">
-            ${liked ? "❤️" : "🤍"} ${likes}
+            ${liked ? "❤️" : "🤍"} ${fmtCount(likes)}
           </button>
           
           <a class="download" href="${safeUrl(m.download)}" download>⬇ تحميل المود</a>
@@ -894,17 +899,16 @@ grid.addEventListener("click",e => {
   const like = e.target.closest(".gtx-like");
   const fav = e.target.closest(".gtx-fav");
   if (like) {
-    const id = like.dataset.id;
-    const key = "liked_" + id;
-    if (gtxLikes[key]) {
-      delete gtxLikes[key];
-      gtxLikes[id] = Math.max(0,(Number(gtxLikes[id]) || 0)-1);
-    } else {
-      gtxLikes[key] = true;
-      gtxLikes[id] = (Number(gtxLikes[id]) || 0)+1;
-    }
-    saveGTXStore();
-    render();
+    const id = like.dataset.id, key = "liked_" + id;
+    const now = gtxSrvLogged ? !gtxSrvLiked[id] : !gtxLikes[key];
+    if (gtxSrvLogged) { if(now)gtxSrvLiked[id]=true; else delete gtxSrvLiked[id];
+      gtxSrvCounts[id]=Math.max(0,(Number(gtxSrvCounts[id])||0)+(now?1:-1)); }
+    if (now) { gtxLikes[key]=true; gtxLikes[id]=(Number(gtxLikes[id])||0)+1; }
+    else { delete gtxLikes[key]; gtxLikes[id]=Math.max(0,(Number(gtxLikes[id])||0)-1); }
+    saveGTXStore(); render();
+    fetch("/api/like",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({postId:id,action:now?"like":"unlike"})})
+      .then(r=>r.json()).then(d=>{ if(d&&d.success){gtxSrvLogged=true;gtxSrvCounts[id]=Number(d.count)||0;if(d.liked)gtxSrvLiked[id]=true;else delete gtxSrvLiked[id];render();}
+        else if(d&&d.message){alert(d.message);loadLikes();} }).catch(()=>{});
   }
   if (fav) {
     const id = fav.dataset.id;
