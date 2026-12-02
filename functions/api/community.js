@@ -90,7 +90,7 @@ export async function onRequestGet({request,env}){
   return Response.json({success:true,mods:(rs.results||[]).map(rowToMod)},{headers:H});
  }catch(e){try{const rs=await env.DB.prepare("SELECT m.*, u.avatar_url AS oav, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub ORDER BY m.pinned DESC, m.created_at DESC LIMIT 200").all();return Response.json({success:true,mods:(rs.results||[]).map(rowToMod)},{headers:H});}catch(e2){return bad("صار خطأ بالخادم.",500);}}
 }
-async function __origPost({request,env}){
+export async function onRequestPost({request,env}){
  try{
   if(!env.DB)return bad("قاعدة البيانات غير مربوطة.",503);
   const origin=request.headers.get("Origin");
@@ -125,6 +125,7 @@ async function __origPost({request,env}){
   let spawn=[];try{spawn=JSON.parse(String(f.get("spawn")||"[]"))}catch(e){}
   spawn=(Array.isArray(spawn)?spawn:[]).map(x=>String(x||"").trim().slice(0,24)).filter(Boolean).slice(0,15);
   const id="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  let imagesJson="";try{const ia=JSON.parse(String(f.get("images")||"[]"));if(Array.isArray(ia)){const cl=ia.map(x=>String(x||"")).filter(x=>/^data:image\/(jpeg|png|webp);base64,/.test(x)&&x.length<=400000).slice(0,6);if(cl.length)imagesJson=JSON.stringify(cl);}}catch(e){}
   const ext=(String(image.name||"jpg").split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
   const ipath="assets/mods/community/"+id+"."+ext;
   const imageBuffer=await image.arrayBuffer();
@@ -132,18 +133,10 @@ async function __origPost({request,env}){
   await ghPut(storage,ipath,imageBuffer,"Community image: "+name);
   const imageUrl=storageUrl(storage,ipath);
   const size="رابط خارجي";
-  await env.DB.prepare("INSERT INTO user_mods (id,owner_sub,owner_name,name,category,description,image,thumb,download,size,spawn_names) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(id,u.sub,u.name||"",name,category,description,imageUrl,thumb||"",downloadUrl,size,JSON.stringify(spawn)).run();
+  await env.DB.prepare("INSERT INTO user_mods (id,owner_sub,owner_name,name,category,description,image,thumb,download,size,spawn_names,images) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,u.sub,u.name||"",name,category,description,imageUrl,thumb||"",downloadUrl,size,JSON.stringify(spawn),imagesJson).run();
   const r=await env.DB.prepare("SELECT * FROM user_mods WHERE id=? ORDER BY pinned DESC, created_at DESC").bind(id).first();
   return Response.json({success:true,mod:rowToMod(r),message:"تم النشر! التحميل يصير متاح خلال دقيقة تقريباً."},{headers:H});
  }catch(e){return bad(e.message||"صار خطأ بالخادم.",500);}
 }
 
 // ===== كود ثابت فريد لكل منشور (2-7 أحرف، حساس لحالة الأحرف) =====
-
-export async function onRequestPost(ctx){
- let imgs=null;
- try{const f=await ctx.request.clone().formData();const a=JSON.parse(String(f.get("images")||"[]"));if(Array.isArray(a)&&a.length)imgs=JSON.stringify(a.slice(0,6).map(x=>String(x||"")).filter(Boolean));}catch(e){}
- const res=await __origPost(ctx);
- if(imgs){try{const d=await res.clone().json();if(d&&d.success){const u=await getSession(ctx.request,ctx.env);if(u){await ensureImages(ctx.env);await ctx.env.DB.prepare("UPDATE user_mods SET images=? WHERE id=(SELECT id FROM user_mods WHERE owner_sub=? ORDER BY created_at DESC,rowid DESC LIMIT 1)").bind(imgs,u.sub).run();}}}catch(e){}}
- return res;
-}
