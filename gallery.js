@@ -36,3 +36,29 @@ scan();
 new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)timers.forEach(t=>clearTimeout(t));else scan();});
 })();
+
+/* تبديل تلقائي كل 5 ثواني — يتوقف عند اللمس/التأشير/الفيديو ويكمل وحده */
+(function(){
+ const PERIOD=5000,IDLE=9000,touched=new WeakMap();
+ const mark=e=>{const t=e.target,c=t&&t.closest?t.closest(".gtx-media"):null;if(c)touched.set(c,Date.now());};
+ document.addEventListener("pointerdown",mark,true);
+ document.addEventListener("touchstart",mark,true);
+ document.addEventListener("keydown",mark,true);
+ setInterval(function(){
+  if(document.hidden)return;
+  document.querySelectorAll(".gtx-media[data-images]").forEach(function(c){
+   const dots=c.querySelectorAll(".gtx-gal-dots i");
+   const slides=c.querySelectorAll(".gtx-slide");
+   if(Math.max(dots.length,slides.length)<2)return;
+   const v=c.querySelector(".gtx-media-video");
+   if(v&&!v.paused)return;
+   if((touched.get(c)||0)+IDLE>Date.now())return;
+   if(c.matches(":hover"))return;
+   const r=c.getBoundingClientRect();
+   if(r.bottom<0||r.top>window.innerHeight)return;
+   const btn=c.querySelector(".gtx-gal-next");
+   if(btn){btn.click();return;}
+   if(dots.length){let cur=0;dots.forEach((d,i)=>{if(d.classList.contains("on"))cur=i;});dots[(cur+1)%dots.length].click();}
+  });
+ },PERIOD);
+})();

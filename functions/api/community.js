@@ -73,22 +73,24 @@ function parseSpawn(v){try{const a=JSON.parse(v||"[]");return Array.isArray(a)?a
 const IMG_BASE="https://gtxmod-ps4.pages.dev/api/img";
 function imgUrl(r,v){const ht=r.has_thumb!==undefined?!!r.has_thumb:!!r.thumb,hi=r.has_image!==undefined?!!r.has_image:!!r.image;if(!(ht||hi))return "";const s=v==="c"?r.image:(r.thumb||r.image);if(typeof s==="string"&&s&&!/^data:/i.test(s))return s;return IMG_BASE+"?id="+encodeURIComponent(r.id)+"&v="+v;}
 function avUrl(r){const s=r.oav,has=r.has_av!==undefined?!!r.has_av:!!s;if(!has)return "";if(typeof s==="string"&&s&&!/^data:/i.test(s))return s;return r.owner_sub?IMG_BASE+"?u="+encodeURIComponent(r.owner_sub):"";}
-function rowToMod(r){return{pinned:!!r.pinned,created:r.created_at||"",spawn:parseSpawn(r.spawn_names),id:r.id,name:r.name,category:r.category,description:r.description||"",image:imgUrl(r,"t"),cover:imgUrl(r,"c"),download:r.download||"",size:r.size||"",owner:r.odm||r.owner_name||"",ownerAvatar:avUrl(r),ownerUsername:r.oun||"",date:(r.created_at||"").slice(0,10),fileType:"ZIP"};}
+async function ensureImages(env){if(globalThis.__imgCol)return;try{await env.DB.prepare("ALTER TABLE user_mods ADD COLUMN images TEXT").run();}catch(e){}globalThis.__imgCol=1;}
+function imgsOf(r){const n=Math.min(6,Number(r.img_count)||0),a=[];for(let i=0;i<n;i++)a.push(IMG_BASE+"?id="+encodeURIComponent(r.id)+"&v="+i);if(!a.length){const t=imgUrl(r,"t");if(t)a.push(t);}return a;}
+function rowToMod(r){return{pinned:!!r.pinned,created:r.created_at||"",spawn:parseSpawn(r.spawn_names),id:r.id,name:r.name,category:r.category,description:r.description||"",image:imgUrl(r,"t"),cover:imgUrl(r,"c"),download:r.download||"",size:r.size||"",owner:r.odm||r.owner_name||"",ownerAvatar:avUrl(r),ownerUsername:r.oun||"",date:(r.created_at||"").slice(0,10),fileType:"ZIP",images:imgsOf(r)};}
 export async function onRequestGet({request,env}){
  try{
   if(!env.DB)return bad("قاعدة البيانات غير مربوطة.",503);
-  if(!globalThis.__ens){await ensureTable(env);globalThis.__ens=1;}
+  if(!globalThis.__ens){await ensureTable(env);globalThis.__ens=1;}await ensureImages(env);
   if(new URL(request.url).searchParams.get("mine")==="1"){
    const u=await getSession(request,env);
    if(!u)return bad("سجل دخول أولاً.",401);
-   const rs=await env.DB.prepare("SELECT m.id,m.name,m.category,m.description,m.download,m.size,m.created_at,m.pinned,m.spawn_names,m.owner_sub,(length(m.thumb)>0) AS has_thumb,(length(m.image)>0) AS has_image, (length(u.avatar_url)>0) AS has_av, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub WHERE m.owner_sub=?  ORDER BY m.pinned DESC, m.created_at DESC").bind(u.sub).all();
+   const rs=await env.DB.prepare("SELECT m.id,m.name,m.category,m.description,m.download,m.size,m.created_at,m.pinned,m.spawn_names,m.owner_sub,(length(m.thumb)>0) AS has_thumb,(length(m.image)>0) AS has_image, ((length(m.images)-length(replace(m.images,'data:','')))/5) AS img_count, (length(u.avatar_url)>0) AS has_av, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub WHERE m.owner_sub=?  ORDER BY m.pinned DESC, m.created_at DESC").bind(u.sub).all();
    return Response.json({success:true,mods:(rs.results||[]).map(rowToMod)},{headers:H});
   }
   const rs=await env.DB.prepare("SELECT m.id,m.name,m.category,m.description,m.download,m.size,m.created_at,m.pinned,m.spawn_names,m.owner_sub,(length(m.thumb)>0) AS has_thumb,(length(m.image)>0) AS has_image, (length(u.avatar_url)>0) AS has_av, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub  ORDER BY m.pinned DESC, m.created_at DESC LIMIT 200").all();
   return Response.json({success:true,mods:(rs.results||[]).map(rowToMod)},{headers:H});
  }catch(e){try{const rs=await env.DB.prepare("SELECT m.*, u.avatar_url AS oav, u.username AS oun, u.display_name AS odm FROM user_mods m LEFT JOIN users u ON u.google_sub=m.owner_sub ORDER BY m.pinned DESC, m.created_at DESC LIMIT 200").all();return Response.json({success:true,mods:(rs.results||[]).map(rowToMod)},{headers:H});}catch(e2){return bad("صار خطأ بالخادم.",500);}}
 }
-export async function onRequestPost({request,env}){
+async function __origPost({request,env}){
  try{
   if(!env.DB)return bad("قاعدة البيانات غير مربوطة.",503);
   const origin=request.headers.get("Origin");
@@ -96,7 +98,7 @@ export async function onRequestPost({request,env}){
   const u=await getSession(request,env);
   if(!u)return bad("سجل دخول أولاً.",401);
   try{const bu=await env.DB.prepare("SELECT banned_until FROM users WHERE google_sub=?").bind(u.sub).first();if(bu&&Number(bu.banned_until||0)>Date.now())return bad("🚫 موقوف عن النشر مؤقتاً، يفتح تلقائياً بعد "+Math.ceil((Number(bu.banned_until)-Date.now())/3600000)+" ساعة.",403);}catch(e){}
-  await ensureTable(env);
+  await ensureTable(env);await ensureImages(env);
   const ct=request.headers.get("Content-Type")||"";
   if(ct.includes("application/json")){
    const b=await request.json();
@@ -137,3 +139,11 @@ export async function onRequestPost({request,env}){
 }
 
 // ===== كود ثابت فريد لكل منشور (2-7 أحرف، حساس لحالة الأحرف) =====
+
+export async function onRequestPost(ctx){
+ let imgs=null;
+ try{const f=await ctx.request.clone().formData();const a=JSON.parse(String(f.get("images")||"[]"));if(Array.isArray(a)&&a.length)imgs=JSON.stringify(a.slice(0,6).map(x=>String(x||"")).filter(Boolean));}catch(e){}
+ const res=await __origPost(ctx);
+ if(imgs){try{const d=await res.clone().json();if(d&&d.success){const u=await getSession(ctx.request,ctx.env);if(u){await ensureImages(ctx.env);await ctx.env.DB.prepare("UPDATE user_mods SET images=? WHERE id=(SELECT id FROM user_mods WHERE owner_sub=? ORDER BY created_at DESC,rowid DESC LIMIT 1)").bind(imgs,u.sub).run();}}}catch(e){}}
+ return res;
+}
