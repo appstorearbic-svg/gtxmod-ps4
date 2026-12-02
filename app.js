@@ -702,8 +702,10 @@ function readStore(key) {
 let gtxLikes = readStore(GTX_LIKES_KEY);
 let gtxFavorites = readStore(GTX_FAV_KEY);
 let gtxSrvCounts={},gtxSrvLiked={},gtxSrvLogged=false;
+let gtxDev=localStorage.getItem("gtx_dev_id")||"";
+if(!gtxDev){gtxDev="d"+Date.now().toString(36)+Math.random().toString(36).slice(2,12);localStorage.setItem("gtx_dev_id",gtxDev);}
 function fmtCount(n){n=Number(n)||0;if(n<1000)return String(n);const f=v=>(Math.round(v*10)/10).toString().replace(/\.0$/,"");if(n<1e6)return f(n/1000)+"الف";return f(n/1e6)+"مليون";}
-async function loadLikes(){try{const d=await (await fetch("/api/like",{cache:"no-store"})).json();if(d&&d.success){gtxSrvCounts=d.counts||{};gtxSrvLiked=d.liked||{};gtxSrvLogged=!!d.loggedIn;if(typeof render==="function")render();}}catch(e){}}
+async function loadLikes(){try{const d=await (await fetch("/api/like?d="+encodeURIComponent(gtxDev),{cache:"no-store"})).json();if(d&&d.success){gtxSrvCounts=d.counts||{};gtxSrvLiked=d.liked||{};gtxSrvLogged=true;if(typeof render==="function")render();}}catch(e){}}
 setTimeout(loadLikes,0);
 
 let gtxFavoritesOnly = false;
@@ -906,7 +908,7 @@ grid.addEventListener("click",e => {
     if (now) { gtxLikes[key]=true; gtxLikes[id]=(Number(gtxLikes[id])||0)+1; }
     else { delete gtxLikes[key]; gtxLikes[id]=Math.max(0,(Number(gtxLikes[id])||0)-1); }
     saveGTXStore(); render();
-    fetch("/api/like",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({postId:id,action:now?"like":"unlike"})})
+    fetch("/api/like",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({postId:id,action:now?"like":"unlike",device:gtxDev})})
       .then(r=>r.json()).then(d=>{ if(d&&d.success){gtxSrvLogged=true;gtxSrvCounts[id]=Number(d.count)||0;if(d.liked)gtxSrvLiked[id]=true;else delete gtxSrvLiked[id];render();}
         else if(d&&d.message){alert(d.message);loadLikes();} }).catch(()=>{});
   }
