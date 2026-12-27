@@ -31,3 +31,5 @@
  },350);}
  window.addEventListener("load",()=>{load();new MutationObserver(tick).observe(document.body,{childList:true,subtree:true});});
 })();
+
+;(function(){if(window.gtxCodeHeart)return;window.gtxCodeHeart=1;setInterval(function(){if(document.hidden)return;try{document.dispatchEvent(new CustomEvent("gtx:codes-refresh"));}catch(e){}},1500);})();
