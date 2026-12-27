@@ -6,14 +6,14 @@
  var RM=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
  var CSS=''+
  '#gtxSnow{position:fixed;inset:0;z-index:9990;pointer-events:none}'+
- '.gtxDock{position:fixed;left:14px;bottom:84px;z-index:9999;display:flex;gap:8px;align-items:flex-end}'+
- '.gtxIce{position:relative;display:flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid #bfe9ff;border-radius:14px;background:linear-gradient(160deg,#f4fdff 0%,#a5dbf6 42%,#4aa8dd 100%);color:#06283d;font:800 13px/1 inherit;cursor:pointer;box-shadow:0 6px 18px #0a2a4355,inset 0 1px 0 #ffffffdd;-webkit-tap-highlight-color:transparent;transition:transform .15s,box-shadow .25s}'+
+ '.gtxDock{position:fixed;left:14px;bottom:84px;z-index:9999;display:flex;gap:8px;align-items:center}'+
+ '.gtxIce{position:relative;display:flex;align-items:center;gap:8px;height:42px;box-sizing:border-box;padding:0 14px;border:1px solid #bfe9ff;border-radius:14px;background:linear-gradient(160deg,#f4fdff 0%,#a5dbf6 42%,#4aa8dd 100%);color:#06283d;font:800 13px/1 inherit;cursor:pointer;box-shadow:0 6px 18px #0a2a4355,inset 0 1px 0 #ffffffdd;-webkit-tap-highlight-color:transparent;transition:transform .15s,box-shadow .25s}'+
  '.gtxIce:active{transform:scale(.96)}'+
  '.gtxIce:before{content:"";position:absolute;top:-8px;left:5px;right:5px;height:13px;pointer-events:none;background:radial-gradient(circle at 10% 100%,#fff 6px,transparent 7px),radial-gradient(circle at 30% 100%,#fff 8px,transparent 9px),radial-gradient(circle at 52% 100%,#fff 6px,transparent 7px),radial-gradient(circle at 74% 100%,#fff 9px,transparent 10px),radial-gradient(circle at 92% 100%,#fff 6px,transparent 7px);filter:drop-shadow(0 1px 1px #7fc4e8)}'+
  '.gtxIce:after{content:"\\2744";position:absolute;top:-15px;right:-7px;font-size:13px;color:#eaf9ff;text-shadow:0 0 7px #8fd6ff;animation:gtxSpin 7s linear infinite}'+
  '.gtxIce.on{background:linear-gradient(160deg,#f2fdff,#aee9ff 42%,#37b6f0);box-shadow:0 0 0 2px #7fe3ff88,0 8px 24px #0a2a4366}'+
- '.gtxIce .ic{font-size:16px}'+
- '.gtxGear{padding:10px 11px;font-size:15px}'+
+ '.gtxIce .ic{display:flex;align-items:center;justify-content:center;width:20px;height:20px}.gtxIce .ic svg{display:block}'+
+ '.gtxGear{padding:0 12px;font-size:15px;height:42px}'+
  '.gtxPanel{position:fixed;left:14px;bottom:140px;z-index:9999;width:min(304px,calc(100vw - 28px));max-height:min(62vh,460px);overflow-y:auto;padding:14px;border-radius:18px;border:1px solid #2b6f9e;background:linear-gradient(165deg,#0b2338 0%,#0d2c46 45%,#071a2b 100%);color:#eaf9ff;box-shadow:0 18px 44px #000a,inset 0 1px 0 #ffffff22;font:600 12px/1.5 inherit;display:none}'+
  '.gtxPanel.open{display:block;animation:gtxUp .28s cubic-bezier(.2,.9,.25,1)}'+
  '@keyframes gtxUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}'+
@@ -55,8 +55,10 @@
  addEventListener("resize",function(){size();seed();cfg.snow?run():halt();},{passive:true});
  document.addEventListener("visibilitychange",function(){document.hidden?halt():(cfg.snow&&run());});
 
+var IC_PLAY='<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6.5" fill="#0b0b0c"/><path d="M9.3 7.2 17.2 12 9.3 16.8Z" fill="#fff"/></svg>';
+ var IC_EQ='<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6.5" fill="#0b0b0c"/><rect x="6.2" y="8.5" width="11.6" height="2.7" rx="1.35" fill="#fff"/><rect x="6.2" y="12.9" width="11.6" height="2.7" rx="1.35" fill="#fff"/></svg>';
  var dock=document.createElement("div");dock.className="gtxDock";
- var main=document.createElement("button");main.type="button";main.className="gtxIce";main.innerHTML='<span class="ic">🔇</span><span class="tx">نغمة كرسمس</span>';
+ var main=document.createElement("button");main.type="button";main.className="gtxIce";main.innerHTML='<span class="ic">'+IC_PLAY+'</span><span class="tx">نغمة كرسمس</span>';
  var gear=document.createElement("button");gear.type="button";gear.className="gtxIce gtxGear";gear.textContent="⚙";gear.title="لوحة الكرسمس";
  dock.appendChild(main);dock.appendChild(gear);document.body.appendChild(dock);
 
@@ -116,9 +118,9 @@
   addEventListener("pointerdown",f,{once:true});addEventListener("keydown",f,{once:true});}
  function paint(){
   main.className="gtxIce"+(playing&&!cfg.muted?" on":"");
-  main.querySelector(".ic").textContent=playing?(cfg.muted?"🔇":"🔔"):"🔇";
+  main.querySelector(".ic").innerHTML=(playing&&!cfg.muted)?IC_EQ:IC_PLAY;
   main.querySelector(".tx").textContent=playing?(cfg.muted?"مكتومة":"نغمة شغالة"):"نغمة كرسمس";
-  $("gtxPlay").textContent=playing?"⏸ إيقاف":"▶ تشغيل";
+  $("gtxPlay").innerHTML=(playing?"⏸ إيقاف":"▶ تشغيل");
   $("gtxMute").textContent=cfg.muted?"🔊 إلغاء الكتم":"🔇 كتم الكل";
   $("gtxLoop").className="gtxB"+(cfg.loop?" act":"");
   $("gtxSnowB").className="gtxB"+(cfg.snow?" act":"");
